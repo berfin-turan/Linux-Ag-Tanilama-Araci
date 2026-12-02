@@ -28,3 +28,20 @@ fi
 
 mkdir -p "$LOG_DIZINI" "$RAPOR_DIZINI"
 LOG_DOSYASI="$LOG_DIZINI(AgTanilama.log"
+
+#----------------------------------------------
+#Log fonksiyonları
+#----------------------------------------------
+
+#Kullanım: log_yaz BILGI "mesaj"
+log_yaz() {
+    local seviye="$1"
+    shift
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$seviye] $*" >> "$LOG_DOSYASI"
+}
+
+#Hatayı hem ekrana hem log dosyasına yazar
+hata_yaz() {
+     echo "HATA: $*" >&2
+     log_yaz "HATA" "$*"
+}
