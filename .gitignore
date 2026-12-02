@@ -1,0 +1,5 @@
+#Çalışma sırasında oluşan log ve rapor dosyaları depoya gönderilmez
+logs/*.log
+reports/*.txt
+report/*.csv
+report/*.html
