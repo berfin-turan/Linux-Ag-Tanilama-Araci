@@ -1,4 +1,4 @@
-#Linux Ağ Tanılama Aracı
+##Linux Ağ Tanılama Aracı
 
 BLM0365 Linux Araçları ve Kabuk Programlama dersi dönem projesi.
 
