@@ -17,3 +17,14 @@ DNS_HEDEFLERI=("pardus.org.tr")
 PORT_HEDEFLERI=("pardus.org.tr:443")
 PING_SAYISI=2
 ZAMAN_ASIMI=3
+
+#-----Ayarlar dosyasını okuma-----
+if [[ -f "$AYAR_DOSYASI" ]]; then
+   #shellcheck source=/dev/null
+   source "$AYAR_DOSYASI"
+else
+   echo "UYARI: Ayarlar dosyası bulunamadı($AYAR_DOSYASI), varsayılan değerler kullanılıyor." >&2
+fi
+
+mkdir -p "$LOG_DIZINI" "$RAPOR_DIZINI"
+LOG_DOSYASI="$LOG_DIZINI(AgTanilama.log"
