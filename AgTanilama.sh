@@ -45,3 +45,44 @@ hata_yaz() {
      echo "HATA: $*" >&2
      log_yaz "HATA" "$*"
 }
+
+#---------------------------------------
+#Bilgi fonksiyonları
+#---------------------------------------
+
+ayarlari_goster() {
+    local hedef
+
+    echo "Ayar dosyası : $AYAR_DOSYASI"
+    echo "Log dosyası  : $LOG_DOSYASI"
+    echo "Rapor dizini : $RAPOR_DIZINI"
+    echo "Ping sayısı  : $PING_SAYISI"
+    echo "Zaman aşımı  : $ZAMAN_ASIMI sn"
+    echo
+    echo "Ping hedefleri:"
+    for hedef in "${PING_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    echo "DNS hedefleri:"
+    for hedef in "${DNS_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    echo "Port hedefleri:"
+    for hedef in "${PORT_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    log_yaz "BILGI" "Ayarlar görüntülendi."
+}
+
+yardim_goster() {
+    cat << YARDIM
+Linuz Ağ Tanılama Aracı $SURUM
+
+Kullanım: ./AgTanilama.sh PARAMETRE
+
+Parametreler:
+  --ayarlar   Okunan ayarları gösterir.
+  --surum     Sürüm bilgisini gösterir.
+  --yardim    Bu yardım metnini gösterir.
+YARDIM
+}
