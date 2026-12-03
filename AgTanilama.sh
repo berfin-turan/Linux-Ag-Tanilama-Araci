@@ -178,6 +178,17 @@ dns_bilgisi() {
     log_yaz "BILGI" "DNS sunucuları görüntülendi."
 }
 
+#IP, ağ geçidi ve DNS bilgilerini başlıklarla birlikte gösterir.
+ag_bilgisi_goster() {
+    echo "=== IP Adresleri ==="
+    ip_bilgisi
+    echo
+    echo "=== Ağ Geçidi ==="
+    gateway_bilgisi
+    echo
+    echo "=== DNS Sunucuları ==="
+   dns_bilgisi
+}
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
