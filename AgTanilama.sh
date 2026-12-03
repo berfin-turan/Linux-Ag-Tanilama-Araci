@@ -115,7 +115,7 @@ ip_gecerli_mi() {
 }
 
 #Alan adı geçerli mi? (örnek: pardus.org.tr) localhost da kabul edilir.
-alan_adi_geçerli_mi() {
+alan_adi_gecerli_mi() {
     local ad="$1"
     local desen='^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$'
 
@@ -126,6 +126,23 @@ alan_adi_geçerli_mi() {
 #Hedef IP ya da alan adı olabilir
 host_gecerli_mi() {
     ip_gecerli_mi "$1" || alan_adi_gecerli_mi "$1"
+}
+
+#Arayüzleri ve IPv4 adreslerini listeler(loopback hariç)
+ip_bilgisi() {
+    local cikti
+
+    cikti=$(ip -4 -brief address 2>> "$HATA_DOSYASI" \
+        | grep -v '^lo ' \
+        | awk '{printf " %-14s %s\n", $1, $3' \
+        | sed -E 's#/[0-9]+$##')
+
+    if [[ -z "$cikti" ]]; then
+        hata_yaz "IPv4 adresi bulunamadı, ağ bağlantısını kontrol edin."
+        return 1
+    fi
+    echo "$cikti"
+    log_yaz "BILGI" "IP adresleri görüntülendi."
 }
 
 #---------------------------------------
@@ -163,9 +180,11 @@ Linuz Ağ Tanılama Aracı $SURUM
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
-  --ayarlar   Okunan ayarları gösterir.
-  --surum     Sürüm bilgisini gösterir.
-  --yardim    Bu yardım metnini gösterir.
+  --kontrol              Gerekli programların kurulu olup olmadığını denetler.
+  --dogrula HEDEF PORT   Hedef ve port değerinin geçerli olup olmadığını denetler.
+  --ayarlar              Okunan ayarları gösterir.
+  --surum                Sürüm bilgisini gösterir.
+  --yardim               Bu yardım metnini gösterir.
 YARDIM
 }
 
@@ -175,6 +194,20 @@ YARDIM
 
 ana() {
     case "$1" in
+        --kontrol)
+            bagimlilik_kontrol && echo "Tüm gerekli programlar kurulu."
+            ;;
+        --dogrula)
+            if ! host_gecerli_mi "$2"; then
+                hata_yaz "Geçersiz hedef: '$2'"
+                return 1
+            fi
+            if ! port_gecerli_mi "$3"; then
+                hata_yaz "Geçersiz port: '$3'"
+                return 1
+            fi
+            echo "Hedef ($2) ve port ($3) geçerli."
+            ;;
         --ayarlar)
             ayarlari_goster
             ;;
