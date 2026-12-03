@@ -161,6 +161,23 @@ gateway_bilgisi() {
     log_yaz "BILGI" "Ağ geçidi: $gw"
 } 
 
+#Sistemin kullandığı DNS sunucularını listeler
+dns_bilgisi() {
+    local dosya="/etc/resolv.conf"
+    local sunucular
+    if [[ ! -r "$dosya" ]]; then
+        hata_yaz "$dosya okunamadı."
+        return 1
+    fi
+    sunucular=$(grep -E '^nameserver[[:space:]]+' "$dosya" | awk '{print " " $2}')
+    if [[ -z "$sunucular" ]]; then
+        hata_yaz "DNS sunucusu tanımlı değil."
+        return 1
+    fi
+    echo "$sunucular"
+    log_yaz "BILGI" "DNS sunucuları görüntülendi."
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
