@@ -91,6 +91,29 @@ yetki_uyarisi() {
     return 0
 }
 
+#Port numarası 1-65535 arasında bir sayı mı?
+port_gecerli_mi() {
+    local port="$1"
+
+    [[ "$port" =~ ^[0-9]{1,5}$ ]] || return 1
+    (( 10#$port >= 1 && 10#$port <= 65535 ))
+}
+
+#Dört bölümlü IPv4 adresi mi?Her bölüm 0-255 arasında olmalı.
+ip_gecerli_mi() {
+    local ip="$1"
+    local oktetler=()
+    local oktet
+    local IFS=.
+
+    [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+    read -ra oktetler <<< "$ip"
+    for oktet in "${oktetler[@]}"; do
+        (( 10#$oktet <= 255 )) || return 1
+    done
+    return 0
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
