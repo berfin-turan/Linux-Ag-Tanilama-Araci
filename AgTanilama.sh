@@ -48,6 +48,33 @@ hata_yaz() {
      log_yaz "HATA" "$*"
 }
 
+#----------------------------------------
+#Kontrol fonksiyonları
+#----------------------------------------
+
+#Betiğin ihtiyaç duyduğu programlar
+GEREKLI_ARACLAR=("ip" "ping" "nc" "host" "ss" "awk" "grep" "sed")
+
+#Gerekli programlar kurulu mu?Eksik varsa 1 döndürür.
+bagimlilik_kontrol() {
+    local eksikler=()
+    local arac
+
+    for arac in "${GEREKLI_ARACLAR[@]}"; do
+        if ! command -v "$arac" >/dev/null 2>> "$HATA_DOSYASI"; then
+            eksikler+=("$arac")
+        fi
+    done
+    if (( ${#eksikler[@]} > 0 )); then
+        hata_yaz "Eksik program(lar): ${eksikler[*]}"
+        echo "Kurmak için: sudo apt install iproute2 iputils-ping netcat-openbsd dnsutils" >&2
+        return 1
+    fi
+
+    log_yaz "BILGI" "Bağımlılık kontrolü başarılı."
+    return 0
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
