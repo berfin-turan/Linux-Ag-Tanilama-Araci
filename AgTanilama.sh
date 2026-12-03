@@ -145,6 +145,22 @@ ip_bilgisi() {
     log_yaz "BILGI" "IP adresleri görüntülendi."
 }
 
+#Varsayılan ağ geçidinin IP adresini yazdırır.
+gateway_bilgisi() {
+    local gw
+    gw=$(ip route show default 2>> "$HATA_DOSYASI" \
+        | grep -oE 'via ([0-9]{1,3}\.){3}[0-9]{1,3}' \
+        | awk '{print $2}' \
+        | head -n 1)
+
+    if [[ -z "$gw" ]]; then
+        hata_yaz "Varsayılan ağ geçidi bulunamadı."
+        return 1
+    fi
+    echo " $gw"
+    log_yaz "BILGI" "Ağ geçidi: $gw"
+} 
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
