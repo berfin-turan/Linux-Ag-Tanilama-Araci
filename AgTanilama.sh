@@ -114,6 +114,20 @@ ip_gecerli_mi() {
     return 0
 }
 
+#Alan adı geçerli mi? (örnek: pardus.org.tr) localhost da kabul edilir.
+alan_adi_geçerli_mi() {
+    local ad="$1"
+    local desen='^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$'
+
+    [[ "$ad" == "localhost" ]] && return 0
+    [[ "$ad" =~ $desen ]]
+}
+
+#Hedef IP ya da alan adı olabilir
+host_gecerli_mi() {
+    ip_gecerli_mi "$1" || alan_adi_gecerli_mi "$1"
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
