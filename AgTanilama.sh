@@ -134,7 +134,7 @@ ip_bilgisi() {
 
     cikti=$(ip -4 -brief address 2>> "$HATA_DOSYASI" \
         | grep -v '^lo ' \
-        | awk '{printf " %-14s %s\n", $1, $3' \
+        | awk '{printf " %-14s %s\n", $1, $3}' \
         | sed -E 's#/[0-9]+$##')
 
     if [[ -z "$cikti" ]]; then
@@ -224,6 +224,7 @@ Linuz Ağ Tanılama Aracı $SURUM
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
+  --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir.
   --kontrol              Gerekli programların kurulu olup olmadığını denetler.
   --dogrula HEDEF PORT   Hedef ve port değerinin geçerli olup olmadığını denetler.
   --ayarlar              Okunan ayarları gösterir.
@@ -238,6 +239,9 @@ YARDIM
 
 ana() {
     case "$1" in
+        --bilgi)
+            ag_bilgisi_goster
+            ;;
         --kontrol)
             bagimlilik_kontrol && echo "Tüm gerekli programlar kurulu."
             ;;
