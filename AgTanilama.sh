@@ -27,7 +27,8 @@ else
 fi
 
 mkdir -p "$LOG_DIZINI" "$RAPOR_DIZINI"
-LOG_DOSYASI="$LOG_DIZINI(AgTanilama.log"
+LOG_DOSYASI="$LOG_DIZINI/AgTanilama.log"
+HATA_DOSYASI="$LOG_DIZINI/hatalar.log"
 
 #----------------------------------------------
 #Log fonksiyonları
@@ -43,6 +44,7 @@ log_yaz() {
 #Hatayı hem ekrana hem log dosyasına yazar
 hata_yaz() {
      echo "HATA: $*" >&2
+     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$HATA_DOSYASI"
      log_yaz "HATA" "$*"
 }
 
@@ -86,3 +88,29 @@ Parametreler:
   --yardim    Bu yardım metnini gösterir.
 YARDIM
 }
+
+#-------------------------------------------
+#Ana akış
+#-------------------------------------------
+
+ana() {
+    case "$1" in
+        --ayarlar)
+            ayarlari_goster
+            ;;
+        --surum)
+            echo "Ağ Tanılama Aracı $SURUM"
+            ;;
+        --yardim|-h|"")
+            yardim_goster
+            ;;
+        *)
+            hata_yaz "Bilinmeyen parametre: $1"
+            yardim_goster
+            return 1
+            ;;
+    esac
+}
+
+ana "$@"
+exit $?
