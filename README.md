@@ -10,6 +10,9 @@ Proje geliştirilme aşamasındadır.
 -Ayar dosyasından hedef sunucu ve süre değerlerini okuma
 -Tarih damgalı log kaydı
 -Parametre ile çalıştırma
+-IP adresi, ağ geçidi ve DNS bilgisini gösterme ('--bilgi')
+-Port ve hedef doğrulama ('--dogrula')
+-Bağımlılık kontrolü ('--kontrol')
 
 cat > README.md << 'EOF'
 #Linux Ağ Tanılama Aracı
