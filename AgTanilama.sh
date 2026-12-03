@@ -75,6 +75,22 @@ bagimlilik_kontrol() {
     return 0
 }
 
+#Betik root olarak mı çalışıyor?(EUID 0 ise root)
+root_mu() {
+    (( EUID == 0 ))
+}
+
+#Yetki gerektiren işlemlerden önce çağırılır.
+yetki_uyarisi() {
+    if ! root_mu; then
+        echo "UYARI: Root yetkisi yok, bazı bilgiler (program adları) eksik görünebilir." >&2
+        echo "Tam sonuç için: sudo ./AgTanilama.sh ..." >&2
+        log_yaz "UYARI" "Root yetkisi olmadan çalışıldı."
+        return 1
+    fi
+    return 0
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
