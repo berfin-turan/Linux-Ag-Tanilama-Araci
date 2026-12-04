@@ -206,6 +206,20 @@ ping_dene() {
     return 1
 }
 
+#Ping sonucunu [BASARILI] / [BASARISIZ] olarak yazdırır, çıkış kodunu korur.
+ping_sonucu_yaz() {
+    local hedef="$1"
+    local kod
+    ping_dene "$hedef"
+    kod=$?
+    case "$kod" in
+        0) echo " [BASARILI] $hedef" ;;
+        1) echo " [BASARISIZ] $hedef" ;;
+        *) echo " [GECERSIZ] $hedef" ;;
+    esac
+    return "$kod"
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
