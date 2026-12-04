@@ -255,6 +255,7 @@ Linuz Ağ Tanılama Aracı $SURUM
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
+  --ping HEDEF           Verilen hedefe ping atar.
   --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir.
   --kontrol              Gerekli programların kurulu olup olmadığını denetler.
   --dogrula HEDEF PORT   Hedef ve port değerinin geçerli olup olmadığını denetler.
@@ -270,6 +271,13 @@ YARDIM
 
 ana() {
     case "$1" in
+        --ping)
+            if [[ -z "$2" ]]; then
+                hata_yaz "--ping için bir hedef verilmeli. Örnek: --ping 8.8.8.8"
+                return 1
+            fi
+            ping_sonucu_yaz "$2"
+            ;;
         --bilgi)
             ag_bilgisi_goster
             ;;
