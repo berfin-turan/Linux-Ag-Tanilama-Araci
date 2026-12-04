@@ -225,7 +225,7 @@ PING_BASARILI=0
 PING_BASARISIZ=0
 
 #Ayar dosyasındaki tüm ping hedeflerini sırayla test eder.
-ping_listesi_calstir() {
+ping_listesi_calistir() {
     local hedef
     PING_BASARILI=0
     PING_BASARISIZ=0
@@ -281,6 +281,7 @@ Linuz Ağ Tanılama Aracı $SURUM
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
+  --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar.
   --ping HEDEF           Verilen hedefe ping atar.
   --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir.
   --kontrol              Gerekli programların kurulu olup olmadığını denetler.
@@ -297,6 +298,10 @@ YARDIM
 
 ana() {
     case "$1" in
+        --ping-liste)
+            echo "=== Ping Testleri ==="
+            ping_listesi_calistir
+            ;;
         --ping)
             if [[ -z "$2" ]]; then
                 hata_yaz "--ping için bir hedef verilmeli. Örnek: --ping 8.8.8.8"
