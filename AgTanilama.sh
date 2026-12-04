@@ -220,6 +220,32 @@ ping_sonucu_yaz() {
     return "$kod"
 }
 
+#Ping sonuçlarının sayaçları(özet raporda kullanılacak)
+PING_BASARILI=0
+PING_BASARISIZ=0
+
+#Ayar dosyasındaki tüm ping hedeflerini sırayla test eder.
+ping_listesi_calstir() {
+    local hedef
+    PING_BASARILI=0
+    PING_BASARISIZ=0
+    if (( ${#PING_HEDEFLERI[@]} == 0 )); then
+        hata_yaz "Ayar dosyasında ping hedefi tanımlı değil."
+        return 1
+    fi
+    for hedef in "${PING_HEDEFLERI[@]}"; do
+        if ping_sonucu_yaz "$hedef"; then
+            ((PING_BASARILI++))
+        else
+            ((PING_BASARISIZ++))
+        fi
+    done
+    echo
+    echo " Başarılı: $PING_BASARILI  Başarısız: $PING_BASARISIZ"
+    log_yaz "BILGI" "Ping listesi tamamlandı. Başarılı=$PING_BASARILI Başarısız:$PING_BASARISIZ"
+}
+
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
