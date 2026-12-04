@@ -189,6 +189,23 @@ ag_bilgisi_goster() {
     echo "=== DNS Sunucuları ==="
    dns_bilgisi
 }
+
+#Tek bir hedefe ping atar.Başarılıysa 0, değilse 1, hatalı girdide 2 döndürür.
+ping_dene() {
+    local hedef="$1"
+
+    if ! host_gecerli_mi "$hedef"; then
+        hata_yaz "Ping için geçersiz hedef: '$hedef'"
+        return 2
+    fi
+    if ping -c "$PING_SAYISI" -W "$ZAMAN_ASIMI" "$hedef" >/dev/null 2>> "$HATA_DOSYASI"; then
+        log_yaz "BILGI" "Ping başarılı: $hedef"
+        return 0
+    fi
+    log_yaz "UYARI" "Ping başarısız: $hedef"
+    return 1
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
