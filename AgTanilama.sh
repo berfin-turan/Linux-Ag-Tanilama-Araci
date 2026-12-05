@@ -292,6 +292,26 @@ Parametreler:
 YARDIM
 }
 
+#Alan adını çözer, bulunan IPv4 adreslerini yazdırır.
+#Başarılıysa 0, çözülemezse 1, hatalı girdide 2 döndürür.
+dns_coz() {
+    local ad="$1"
+    local ciktilar
+    if ! host_gecerli_mi "$ad"; then
+        hata_yaz "DNS için geçersiz hedef: '$ad'"
+        return 2
+    fi
+    ciktilar=$(host -W "$ZAMAN_ASIMI" -t A "$ad" 2>> "HATA_DOSYASI" \
+        | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}')
+    if [[ -z "$ciktilar" ]]; then
+        log_yaz "UYARI" "DNS çözülemedi: $ad"
+        return 1
+    fi
+    COZULEN_IP=$(echo "$ciktilar" | head -n 1)
+    log_yaz "BILGI" "DNS çözüldü: $ad -> COZULEN_IP"
+    return 0
+}
+
 #-------------------------------------------
 #Ana akış
 #-------------------------------------------
