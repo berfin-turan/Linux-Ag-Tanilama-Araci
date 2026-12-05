@@ -15,6 +15,8 @@ Bash ile yazılmış, Pardus üzerinde çalışan bir ağ tanılama aracıdır.
 - Bağımlılık kontrolü (`--kontrol`)
 - Tek hedefe ping testi (`--ping HEDEF`)
 - Ayar dosyasındaki tüm hedeflere ping testi (`--ping-liste`)
+- Tek alan adı için DNS çözümleme testi (`--dns ALANADI `)
+- Ayar dosyasındaki tüm alan adları için DNS testi (`--dns-liste`)
 
 ## Kullanım
 
