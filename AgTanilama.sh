@@ -117,6 +117,7 @@ ip_gecerli_mi() {
 #Alan adı geçerli mi? (örnek: pardus.org.tr) localhost da kabul edilir.
 alan_adi_gecerli_mi() {
     local ad="$1"
+    local LC_ALL=C
     local desen='^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$'
 
     [[ "$ad" == "localhost" ]] && return 0
@@ -327,6 +328,32 @@ dns_sonucu_yaz() {
         *) echo " [GECERSIZ] $ad" ;;
     esac
     return "$kod"
+}
+
+# DNS sonuçlarının sayaçları
+DNS_BASARILI=0
+DNS_BASARISIZ=0
+
+# Ayar dosyasındaki tüm alan adlarını sırayla çözer.
+dns_listesi_calistir() {
+    local ad
+    DNS_BASARILI=0
+    DNS_BASARISIZ=0
+
+    if (( ${#DNS_HEDEFLERI[@]} == 0 )); then 
+        hata_yaz "Ayar dosyasında DNS hedefi tanımlı değil."
+        return 1
+    fi
+    for ad in "${DNS_HEDEFLERI[@]}"; do
+        if dns_sonucu_yaz "$ad"; then
+            ((DNS_BASARILI++))
+        else
+            ((DNS_BASARISIZ++))
+        fi
+    done
+    echo
+    echo " Başarılı: $DNS_BASARILI Başarısız: $DNS_BASARISIZ"
+    log_yaz "BILGI" "DNS listesi tamamlandı. Başarılı=$DNS_BASARILI Başarısız=$DNS_BASARISIZ"
 }
 
 #-------------------------------------------
