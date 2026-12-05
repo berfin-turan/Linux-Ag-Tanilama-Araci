@@ -282,6 +282,7 @@ Linux Ağ Tanılama Aracı $SURUM
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
+  --dns-liste            Ayar dosyasındaki tüm alan adlarını çözer.
   --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
   --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar.
   --ping HEDEF           Verilen hedefe ping atar.
@@ -365,6 +366,10 @@ ana() {
         --ping-liste)
             echo "=== Ping Testleri ==="
             ping_listesi_calistir
+            ;;
+        --dns-liste)
+            echo "=== DNS Testleri ==="
+            dns_listesi_calistir
             ;;
         --dns)
             if [[ -z "$2" ]]; then
