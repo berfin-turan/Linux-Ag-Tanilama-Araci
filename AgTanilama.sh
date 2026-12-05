@@ -276,11 +276,12 @@ ayarlari_goster() {
 
 yardim_goster() {
     cat << YARDIM
-Linuz Ağ Tanılama Aracı $SURUM
+Linux Ağ Tanılama Aracı $SURUM
 
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
+  --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
   --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar.
   --ping HEDEF           Verilen hedefe ping atar.
   --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir.
@@ -301,14 +302,14 @@ dns_coz() {
         hata_yaz "DNS için geçersiz hedef: '$ad'"
         return 2
     fi
-    ciktilar=$(host -W "$ZAMAN_ASIMI" -t A "$ad" 2>> "HATA_DOSYASI" \
+    ciktilar=$(host -W "$ZAMAN_ASIMI" -t A "$ad" 2>> "$HATA_DOSYASI" \
         | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}')
     if [[ -z "$ciktilar" ]]; then
         log_yaz "UYARI" "DNS çözülemedi: $ad"
         return 1
     fi
     COZULEN_IP=$(echo "$ciktilar" | head -n 1)
-    log_yaz "BILGI" "DNS çözüldü: $ad -> COZULEN_IP"
+    log_yaz "BILGI" "DNS çözüldü: $ad -> $COZULEN_IP"
     return 0
 }
 
@@ -337,6 +338,13 @@ ana() {
         --ping-liste)
             echo "=== Ping Testleri ==="
             ping_listesi_calistir
+            ;;
+        --dns)
+            if [[ -z "$2" ]]; then
+                hata_yaz "--dns için alan adı verilmeli. Örnek --dns pardus.org.tr"
+                return 1
+            fi
+            dns_sonucu_yaz "$2"
             ;;
         --ping)
             if [[ -z "$2" ]]; then
