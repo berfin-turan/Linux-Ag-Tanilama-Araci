@@ -312,6 +312,22 @@ dns_coz() {
     return 0
 }
 
+#DNS sonucunu ekrana yazdırır,dns_coz'un çıkış kodunu korur.
+dns_sonucu_yaz() {
+    local ad="$1"
+    local kod
+    COZULEN_IP=""
+    dns_coz "$ad"
+    kod=$?
+
+    case "$kod" in
+        0) echo " [BASARILI] $ad -> $COZULEN_IP" ;;
+        1) echo " [BASARISIZ] $ad -> (çözülemedi)" ;;
+        *) echo " [GECERSIZ] $ad" ;;
+    esac
+    return "$kod"
+}
+
 #-------------------------------------------
 #Ana akış
 #-------------------------------------------
