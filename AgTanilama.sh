@@ -382,7 +382,7 @@ port_dene() {
 }
 
 #Port sonucunu [ACIK] / [KAPALI] olarak yazdırır, çıkış kodunu korur.
-port_sonucunu_yaz() {
+port_sonucu_yaz() {
     local hedef="$1"
     local port="$2"
     local kod
