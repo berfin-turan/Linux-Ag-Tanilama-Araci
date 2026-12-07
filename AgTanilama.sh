@@ -413,6 +413,7 @@ Linux Ağ Tanılama Aracı $SURUM
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
+  --port-liste           Ayar dosyasındaki tüm hedef:port kayıtlarını test eder.
   --port HEDEF PORT      Hedefin portuna bağlanmayı dener.
   --dns-liste            Ayar dosyasındaki tüm alan adlarını çözer.
   --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
@@ -440,6 +441,10 @@ ana() {
         --dns-liste)
             echo "=== DNS Testleri ==="
             dns_listesi_calistir
+            ;;
+        --port-liste)
+            echo "=== Port Testleri ==="
+            port_listesi_calistir
             ;;
         --port)
             if [[ -z "$2" || -z "$3" ]]; then
