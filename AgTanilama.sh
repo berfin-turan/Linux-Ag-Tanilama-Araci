@@ -282,6 +282,7 @@ Linux Ağ Tanılama Aracı $SURUM
 Kullanım: ./AgTanilama.sh PARAMETRE
 
 Parametreler:
+  --port HEDEF PORT      Hedefin portuna bağlanmayı dener.
   --dns-liste            Ayar dosyasındaki tüm alan adlarını çözer.
   --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
   --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar.
@@ -410,6 +411,13 @@ ana() {
         --dns-liste)
             echo "=== DNS Testleri ==="
             dns_listesi_calistir
+            ;;
+        --port)
+            if [[ -z "$2" || -z "$3" ]]; then
+                hata_yaz "--port için hedef ve port verilmeli. Örnek: --port github.com 443"
+                return 1
+            fi
+            port_sonucu_yaz "$2" "$3"
             ;;
         --dns)
             if [[ -z "$2" ]]; then
