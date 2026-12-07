@@ -357,6 +357,30 @@ dns_listesi_calistir() {
     log_yaz "BILGI" "DNS listesi tamamlandı. Başarılı=$DNS_BASARILI Başarısız=$DNS_BASARISIZ"
 }
 
+#Hedefin portuna TCP bağlantısı dener.
+#Açıksa0, kapalı/erişilemezse 1, hatalı girdide 2 döndürür.
+port_dene() {
+    local hedef="$1"
+    local port="$2"
+    if ! host_gecerli_mi "$hedef"; then
+        hata_yaz "Port test için geçersiz hedef: '$hedef'"
+        return 2
+    fi
+
+    if ! port_gecerli_mi "$port"; then
+        hata_yaz "Port testi için geçersiz port: '$port'"
+        return 2
+    fi
+
+    if nc -z -w "$ZAMAN_ASIMI" "$hedef" "$port" >/dev/null 2>> "$HATA_DOSYASI"; then
+        log_yaz "BILGI" "Port açık: $hedef:$port"
+        return 0
+    fi
+
+    log_yaz "UYARI" "Port kapalı veya erişilemiyor: $hedef:$port"
+    return 1
+}
+
 #-------------------------------------------
 #Ana akış
 #-------------------------------------------
