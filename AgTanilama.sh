@@ -349,6 +349,35 @@ port_sonucu_yaz() {
 }
 
 
+#Port sonuçlarının sayaçları
+PORT_ACIK=0
+PORT_KAPALI=0
+
+#Ayar dosyasındaki "hedef:port" kayıtlarını sırayla test eder.
+port_listesi_calistir() {
+    local kayit hedef port
+
+    PORT_ACIK=0
+    PORT_KAPALI=0
+    if (( ${#PORT_HEDEFLERI[@]} == 0 )); then
+        hata_yaz "Ayar dosyasında port hedefi tanımlı değil."
+        return 1
+    fi
+    for kayit in "${PORT_HEDEFLERI[@]}"; do
+        hedef="${kayit%:*}"
+        port="${kayit##*:}"
+        if port_sonucu_yaz "$hedef" "$port"; then
+            ((PORT_ACIK++))
+        else
+            ((PORT_KAPALI++))
+        fi
+    done
+
+    echo
+    echo " Açık: $PORT_ACIK Kapalı/Erişilemeyen: $PORT_KAPALI"
+    log_yaz "BILGI" "Port listesi tamamlandı. Acık=$PORT_ACIK Kapali=$PORT_KAPALI"
+}
+
 #---------------------------------------
 #Bilgi fonksiyonları
 #---------------------------------------
