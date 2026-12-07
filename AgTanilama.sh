@@ -381,6 +381,22 @@ port_dene() {
     return 1
 }
 
+#Port sonucunu [ACIK] / [KAPALI] olarak yazdırır, çıkış kodunu korur.
+port_sonucunu_yaz() {
+    local hedef="$1"
+    local port="$2"
+    local kod
+    port_dene "$hedef" "$port"
+    kod=$?
+
+    case "$kod" in
+        0) echo " [ACIK]     $hedef:$port" ;;
+        1) echo " [KAPALI]   $hedef:$port" ;;
+        *) echo " [GECERSIZ] $hedef:$port" ;;
+    esac
+    return "$kod"
+}
+
 #-------------------------------------------
 #Ana akış
 #-------------------------------------------
