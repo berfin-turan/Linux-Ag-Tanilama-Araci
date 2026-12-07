@@ -246,56 +246,6 @@ ping_listesi_calistir() {
     log_yaz "BILGI" "Ping listesi tamamlandı. Başarılı=$PING_BASARILI Başarısız:$PING_BASARISIZ"
 }
 
-
-#---------------------------------------
-#Bilgi fonksiyonları
-#---------------------------------------
-
-ayarlari_goster() {
-    local hedef
-
-    echo "Ayar dosyası : $AYAR_DOSYASI"
-    echo "Log dosyası  : $LOG_DOSYASI"
-    echo "Rapor dizini : $RAPOR_DIZINI"
-    echo "Ping sayısı  : $PING_SAYISI"
-    echo "Zaman aşımı  : $ZAMAN_ASIMI sn"
-    echo
-    echo "Ping hedefleri:"
-    for hedef in "${PING_HEDEFLERI[@]}"; do
-        echo " - $hedef"
-    done
-    echo "DNS hedefleri:"
-    for hedef in "${DNS_HEDEFLERI[@]}"; do
-        echo " - $hedef"
-    done
-    echo "Port hedefleri:"
-    for hedef in "${PORT_HEDEFLERI[@]}"; do
-        echo " - $hedef"
-    done
-    log_yaz "BILGI" "Ayarlar görüntülendi."
-}
-
-yardim_goster() {
-    cat << YARDIM
-Linux Ağ Tanılama Aracı $SURUM
-
-Kullanım: ./AgTanilama.sh PARAMETRE
-
-Parametreler:
-  --port HEDEF PORT      Hedefin portuna bağlanmayı dener.
-  --dns-liste            Ayar dosyasındaki tüm alan adlarını çözer.
-  --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
-  --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar.
-  --ping HEDEF           Verilen hedefe ping atar.
-  --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir.
-  --kontrol              Gerekli programların kurulu olup olmadığını denetler.
-  --dogrula HEDEF PORT   Hedef ve port değerinin geçerli olup olmadığını denetler.
-  --ayarlar              Okunan ayarları gösterir.
-  --surum                Sürüm bilgisini gösterir.
-  --yardim               Bu yardım metnini gösterir.
-YARDIM
-}
-
 #Alan adını çözer, bulunan IPv4 adreslerini yazdırır.
 #Başarılıysa 0, çözülemezse 1, hatalı girdide 2 döndürür.
 dns_coz() {
@@ -396,6 +346,56 @@ port_sonucu_yaz() {
         *) echo " [GECERSIZ] $hedef:$port" ;;
     esac
     return "$kod"
+}
+
+
+#---------------------------------------
+#Bilgi fonksiyonları
+#---------------------------------------
+
+ayarlari_goster() {
+    local hedef
+
+    echo "Ayar dosyası : $AYAR_DOSYASI"
+    echo "Log dosyası  : $LOG_DOSYASI"
+    echo "Rapor dizini : $RAPOR_DIZINI"
+    echo "Ping sayısı  : $PING_SAYISI"
+    echo "Zaman aşımı  : $ZAMAN_ASIMI sn"
+    echo
+    echo "Ping hedefleri:"
+    for hedef in "${PING_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    echo "DNS hedefleri:"
+    for hedef in "${DNS_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    echo "Port hedefleri:"
+    for hedef in "${PORT_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    log_yaz "BILGI" "Ayarlar görüntülendi."
+}
+
+yardim_goster() {
+    cat << YARDIM
+Linux Ağ Tanılama Aracı $SURUM
+
+Kullanım: ./AgTanilama.sh PARAMETRE
+
+Parametreler:
+  --port HEDEF PORT      Hedefin portuna bağlanmayı dener.
+  --dns-liste            Ayar dosyasındaki tüm alan adlarını çözer.
+  --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
+  --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar.
+  --ping HEDEF           Verilen hedefe ping atar.
+  --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir.
+  --kontrol              Gerekli programların kurulu olup olmadığını denetler.
+  --dogrula HEDEF PORT   Hedef ve port değerinin geçerli olup olmadığını denetler.
+  --ayarlar              Okunan ayarları gösterir.
+  --surum                Sürüm bilgisini gösterir.
+  --yardim               Bu yardım metnini gösterir.
+YARDIM
 }
 
 #-------------------------------------------
