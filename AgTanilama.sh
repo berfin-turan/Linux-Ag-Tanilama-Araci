@@ -406,100 +406,21 @@ ayarlari_goster() {
     log_yaz "BILGI" "Ayarlar görüntülendi."
 }
 
-yardim_goster() {
-    cat << YARDIM
-Linux Ağ Tanılama Aracı $SURUM
+# Bilgisayarda dinlenen TCP/UDP portlarını ve kullanan programı listeler.
+dinlenen_portlari_goster() {
+    local cikti
 
-Kullanım: ./AgTanilama.sh PARAMETRE
+    yetki_uyarisi
+    cikti=$(ss -H -lntup 2>> "$HATA_DOSYASI" \
+        | awk '{p=$7; if (p=="") p="-"; printf "  %-5s %-26s %s\n", $1, $5, p}' \
+        | sed -E 's/users:\(\("([^"]+)".*/\1/' \
+        | sort -u)
 
-Parametreler:
-  --port-liste           Ayar dosyasındaki tüm hedef:port kayıtlarını test eder.
-  --port HEDEF PORT      Hedefin portuna bağlanmayı dener.
-  --dns-liste            Ayar dosyasındaki tüm alan adlarını çözer.
-  --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
-  --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar.
-  --ping HEDEF           Verilen hedefe ping atar.
-  --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir.
-  --kontrol              Gerekli programların kurulu olup olmadığını denetler.
-  --dogrula HEDEF PORT   Hedef ve port değerinin geçerli olup olmadığını denetler.
-  --ayarlar              Okunan ayarları gösterir.
-  --surum                Sürüm bilgisini gösterir.
-  --yardim               Bu yardım metnini gösterir.
-YARDIM
+    if [[ -z "$cikti" ]]; then
+        hata_yaz "Dinlenen port bilgisi alınamadı."
+        return 1
+    fi
+    printf "  %-5s %-26s %s\n" "TUR" "ADRES:PORT" "PROGRAM"
+    echo "$cikti"
+    log_yaz "BILGI" "Dinlenen portlar listelendi."
 }
-
-#-------------------------------------------
-#Ana akış
-#-------------------------------------------
-
-ana() {
-    case "$1" in
-        --ping-liste)
-            echo "=== Ping Testleri ==="
-            ping_listesi_calistir
-            ;;
-        --dns-liste)
-            echo "=== DNS Testleri ==="
-            dns_listesi_calistir
-            ;;
-        --port-liste)
-            echo "=== Port Testleri ==="
-            port_listesi_calistir
-            ;;
-        --port)
-            if [[ -z "$2" || -z "$3" ]]; then
-                hata_yaz "--port için hedef ve port verilmeli. Örnek: --port github.com 443"
-                return 1
-            fi
-            port_sonucu_yaz "$2" "$3"
-            ;;
-        --dns)
-            if [[ -z "$2" ]]; then
-                hata_yaz "--dns için alan adı verilmeli. Örnek --dns pardus.org.tr"
-                return 1
-            fi
-            dns_sonucu_yaz "$2"
-            ;;
-        --ping)
-            if [[ -z "$2" ]]; then
-                hata_yaz "--ping için bir hedef verilmeli. Örnek: --ping 8.8.8.8"
-                return 1
-            fi
-            ping_sonucu_yaz "$2"
-            ;;
-        --bilgi)
-            ag_bilgisi_goster
-            ;;
-        --kontrol)
-            bagimlilik_kontrol && echo "Tüm gerekli programlar kurulu."
-            ;;
-        --dogrula)
-            if ! host_gecerli_mi "$2"; then
-                hata_yaz "Geçersiz hedef: '$2'"
-                return 1
-            fi
-            if ! port_gecerli_mi "$3"; then
-                hata_yaz "Geçersiz port: '$3'"
-                return 1
-            fi
-            echo "Hedef ($2) ve port ($3) geçerli."
-            ;;
-        --ayarlar)
-            ayarlari_goster
-            ;;
-        --surum)
-            echo "Ağ Tanılama Aracı $SURUM"
-            ;;
-        --yardim|-h|"")
-            yardim_goster
-            ;;
-        *)
-            hata_yaz "Bilinmeyen parametre: $1"
-            yardim_goster
-            return 1
-            ;;
-    esac
-}
-
-ana "$@"
-exit $?
