@@ -412,3 +412,140 @@ dinlenen_portlari_goster() {
     echo "$cikti"
     log_yaz "BILGI" "Dinlenen portlar listelendi."
 }
+
+#----------------------------------------------
+#Özet ve rapor
+#----------------------------------------------
+
+#Başarılı / başarısız toplamlarını özet olarak yazdırır.
+ozet_yaz() {
+    local basarili=$(( PING_BASARILI + DNS_BASARILI + PORT_ACIK ))
+    local basarisiz=$(( PING_BASARISIZ + DNS_BASARISIZ + PORT_KAPALI ))
+
+    echo "=== ÖZET ==="
+    echo " Ping  : $PING_BASARILI başarılı, $PING_BASARISIZ başarısız"
+    echo " DNS   : $DNS_BASARILI başarılı, $DNS_BASARISIZ başarısız"
+    echo " Port  : $PORT_ACIK açık, $PORT_KAPALI kapalı/erişilemeyen"
+    echo " TOPLAM: $basarili başarılı, $basarisiz başarısız"
+}
+
+#Tüm kontrolleri sırayla çalıştırır ve özetle bitirir.
+tum_testleri_calistir() {
+    echo "Ağ Tanılama Raporu - $(date '+%Y-%m-%d %H:%M:%S')"
+    echo
+    echo "=== IP, Ağ Geçidi ve DNS Bilgisi ==="
+    ag_bilgisi_goster
+    echo
+    echo "=== Ping Testleri ==="
+    ping_listesi_calistir
+    echo
+    echo "=== DNS Testleri ==="
+    dns_listesi_calistir
+    echo
+    echo "=== Port Testleri ==="
+    port_listesi_calistir
+    echo
+    echo "=== Dinlenen Portlar ==="
+    dinlenen_portlari_goster
+    echo
+    ozet_yaz
+}
+
+#Tam tanılamayı reports/ altına metin dosyası ve CSV satırı olarak kaydeder.
+rapor_olustur() {
+    local damga dosya csv
+    damga=$(date '+%Y%m%d_%H%M%S')
+    dosya="$RAPOR_DIZINI/rapor_$damga.txt"
+    csv="$RAPOR_DIZINI/rapor.csv"
+
+    tum_testleri_calistir > "$dosya" 2>&1
+
+    if [[ ! -f "$csv" ]]; then
+        echo "tarih,ping_basarili,ping_basarisiz,dns_basarili,dns_basarisiz,port_acik,port_kapali" >> "$csv"
+    fi
+    echo "$(date '+%Y-%m-%d %H:%M:%S'),$PING_BASARILI,$PING_BASARISIZ,$DNS_BASARILI,$DNS_BASARISIZ,$PORT_ACIK,$PORT_KAPALI" >> "$csv"
+
+    cat "$dosya"
+    echo
+    echo "Rapor kaydedildi: $dosya"
+    echo "CSV kaydı        : $csv"
+    log_yaz "BILGI" "Rapor oluşturuldu: $dosya"
+}
+
+#----------------------------------------------
+#Cron (otomatik rapor)
+#----------------------------------------------
+
+#Raporu ayar dosyasındaki aralıkla crontab'a ekler.
+cron_ekle() {
+    local aralik="${CRON_ARALIK:-30}"
+    local betik="$PROJE_DIZINI/AgTanilama.sh"
+    local satir
+
+    if ! command -v crontab >/dev/null 2>> "$HATA_DOSYASI"; then
+        hata_yaz "crontab bulunamadı. Kurmak için: sudo apt install cron"
+        return 1
+    fi
+    if ! [[ "$aralik" =~ ^[0-9]{1,2}$ ]] || (( 10#$aralik < 1 || 10#$aralik > 59 )); then
+        hata_yaz "Geçersiz CRON_ARALIK değeri: '$aralik' (1-59 olmalı)"
+        return 1
+    fi
+
+    satir="*/$aralik * * * * $betik --rapor >> $LOG_DIZINI/cron.log 2>&1"
+    if { crontab -l 2>/dev/null | grep -vF "$betik"; echo "$satir"; } | crontab -; then
+        echo "Cron görevi eklendi: her $aralik dakikada bir rapor üretilecek."
+        log_yaz "BILGI" "Cron görevi eklendi (aralık: $aralik dk)."
+        return 0
+    fi
+    hata_yaz "Cron görevi eklenemedi."
+    return 1
+}
+
+#Crontab'daki Ağ Tanılama görevini siler.
+cron_kaldir() {
+    local betik="$PROJE_DIZINI/AgTanilama.sh"
+
+    if ! command -v crontab >/dev/null 2>> "$HATA_DOSYASI"; then
+        hata_yaz "crontab bulunamadı. Kurmak için: sudo apt install cron"
+        return 1
+    fi
+    if ! crontab -l 2>/dev/null | grep -qF "$betik"; then
+        echo "Zamanlanmış görev zaten yok."
+        return 0
+    fi
+    crontab -l 2>/dev/null | grep -vF "$betik" | crontab -
+    echo "Cron görevi kaldırıldı."
+    log_yaz "BILGI" "Cron görevi kaldırıldı."
+}
+
+#Mevcut cron görevini gösterir.
+cron_goster() {
+    local betik="$PROJE_DIZINI/AgTanilama.sh"
+    if command -v crontab >/dev/null 2>&1; then
+        crontab -l 2>/dev/null | grep -F "$betik" || echo "Zamanlanmış görev yok."
+    else
+        hata_yaz "crontab bulunamadı. Kurmak için: sudo apt install cron"
+        return 1
+    fi
+}
+
+#----------------------------------------------
+#Ortak işlem fonksiyonu (CLI, TUI ve GUI burayı kullanır)
+#Aynı işi yapan kod üç kez yazılmaz.
+#----------------------------------------------
+
+islem_calistir() {
+    case "$1" in
+        bilgi)       ag_bilgisi_goster ;;
+        ping-liste)  echo "=== Ping Testleri ==="; ping_listesi_calistir ;;
+        dns-liste)   echo "=== DNS Testleri ==="; dns_listesi_calistir ;;
+        port-liste)  echo "=== Port Testleri ==="; port_listesi_calistir ;;
+        dinlenen)    echo "=== Dinlenen Portlar ==="; dinlenen_portlari_goster ;;
+        tam)         tum_testleri_calistir ;;
+        rapor)       rapor_olustur ;;
+        cron-ekle)   cron_ekle ;;
+        cron-kaldir) cron_kaldir ;;
+        cron-goster) cron_goster ;;
+        *)           hata_yaz "Bilinmeyen işlem: $1"; return 1 ;;
+    esac
+}
