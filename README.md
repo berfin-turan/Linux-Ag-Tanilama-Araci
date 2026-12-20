@@ -18,6 +18,7 @@ YouTube tanıtım videosu: VIDEO_LINKI_BURAYA
 - Başarılı/başarısız özet raporu (metin dosyası ve CSV)
 - Cron ile otomatik rapor üretme
 - Tarih damgalı log ve ayrı hata logu
+- Ağ sağlık puanı (100 üzerinden), önceki ölçümle karşılaştırma, soruna özel öneriler ve riskli port analizi (`--analiz`)
 
 ## Kurulum
 
@@ -69,6 +70,7 @@ chmod +x AgTanilama.sh
 ./AgTanilama.sh --portlar
 sudo ./AgTanilama.sh --portlar
 ./AgTanilama.sh --rapor
+./AgTanilama.sh --analiz
 ./AgTanilama.sh --yardim
 ```
 
@@ -100,7 +102,7 @@ Rapor aralığı `ayarlar.conf` içindeki `CRON_ARALIK` değeriyle (dakika) beli
 
 | No | Özellik | Dosya | Satır (fonksiyon) |
 |----|---------|-------|-------------------|
-| 1 | Üç çalışma kipi | AgTanilama.sh | gui_menu: 639, tui_menu: 573, CLI (ana): 757 |
+| 1 | Üç çalışma kipi | AgTanilama.sh | gui_menu: 921, tui_menu: 574, CLI (ana): 971 |
 | 2 | Cron ile zamanlama | AgTanilama.sh | cron_ekle: 480, cron_kaldir: 505 |
 | 3 | Log tutma (>> ve 2>>) | AgTanilama.sh | log_yaz: 43, hata_yaz: 50, 2>>: 69 |
 | 4 | Fonksiyonlar | AgTanilama.sh | ip_bilgisi: 143, ping_dene: 209, islem_calistir: 537 |
@@ -110,6 +112,16 @@ Rapor aralığı `ayarlar.conf` içindeki `CRON_ARALIK` değeriyle (dakika) beli
 | 8 | Düzenli ifade | AgTanilama.sh | alan_adi_gecerli_mi: 127, gateway_bilgisi: 163 |
 | 9 | Ayarlar | ayarlar.conf, AgTanilama.sh | source: 29, ortam değişkeni: 13 |
 | 10 | Hata kontrolü | AgTanilama.sh | bagimlilik_kontrol: 64, yetki_uyarisi: 89, port_gecerli_mi: 100 |
+
+## Ek Özellik: Ağ Sağlık Puanı ve Güvenlik Analizi
+
+`./AgTanilama.sh --analiz` komutu (veya TUI/GUI menüsündeki son seçenek) şunları yapar:
+
+- Ping, DNS, port ve ağ geçidi sonuçlarından 100 üzerinden sağlık puanı üretir.
+- Puanı `reports/puan_gecmisi.csv` dosyasına kaydeder ve önceki ölçümle karşılaştırır (iyileşme veya kötüleşme).
+- Başarısız testlere göre sorun giderme önerileri verir.
+- Dışarıya açık dinlenen portları tarar; Telnet, FTP, SMB, RDP gibi riskli portları uyarır.
+- Puan düşükse masaüstü bildirimi gönderir (`notify-send`).
 
 ## Bilinen Sınırlamalar
 
