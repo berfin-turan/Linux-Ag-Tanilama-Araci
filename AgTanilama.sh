@@ -549,3 +549,289 @@ islem_calistir() {
         *)           hata_yaz "Bilinmeyen işlem: $1"; return 1 ;;
     esac
 }
+
+#----------------------------------------------
+#TUI (whiptail)
+#----------------------------------------------
+
+#Verilen fonksiyonun çıktısını kaydırılabilir kutuda gösterir.
+tui_goster() {
+    local baslik="$1"
+    local gecici
+    shift
+    gecici=$(mktemp)
+    "$@" > "$gecici" 2>&1
+    whiptail --title "$baslik" --scrolltext --textbox "$gecici" 24 78
+    rm -f "$gecici"
+}
+
+#Kullanıcıdan metin girişi alır. Parametreler: başlık, soru, varsayılan
+tui_sor() {
+    whiptail --title "$1" --inputbox "$2" 10 60 "$3" 3>&1 1>&2 2>&3
+}
+
+tui_menu() {
+    local secim hedef port
+
+    while true; do
+        secim=$(whiptail --title "Ağ Tanılama Aracı" \
+            --menu "Bir işlem seçin" 22 70 12 \
+            1 "Ağ bilgisi (IP, ağ geçidi, DNS)" \
+            2 "Ping testleri (liste)" \
+            3 "DNS testleri (liste)" \
+            4 "Port testleri (liste)" \
+            5 "Dinlenen portlar" \
+            6 "Tek hedefe ping" \
+            7 "Tek alan adı DNS testi" \
+            8 "Tek hedef port testi" \
+            9 "Rapor oluştur" \
+            10 "Cron görevi ekle" \
+            11 "Cron görevi kaldır" \
+            0 "Çıkış" 3>&1 1>&2 2>&3) || break
+
+        case "$secim" in
+            1) tui_goster "Ağ Bilgisi" islem_calistir bilgi ;;
+            2) tui_goster "Ping Testleri" islem_calistir ping-liste ;;
+            3) tui_goster "DNS Testleri" islem_calistir dns-liste ;;
+            4) tui_goster "Port Testleri" islem_calistir port-liste ;;
+            5) tui_goster "Dinlenen Portlar" islem_calistir dinlenen ;;
+            6)
+                hedef=$(tui_sor "Ping" "Hedef (IP veya alan adı):" "8.8.8.8") || continue
+                tui_goster "Ping" ping_sonucu_yaz "$hedef"
+                ;;
+            7)
+                hedef=$(tui_sor "DNS" "Alan adı:" "github.com") || continue
+                tui_goster "DNS" dns_sonucu_yaz "$hedef"
+                ;;
+            8)
+                hedef=$(tui_sor "Port" "Hedef (IP veya alan adı):" "github.com") || continue
+                port=$(tui_sor "Port" "Port numarası:" "443") || continue
+                tui_goster "Port" port_sonucu_yaz "$hedef" "$port"
+                ;;
+            9) tui_goster "Rapor" islem_calistir rapor ;;
+            10) tui_goster "Cron" islem_calistir cron-ekle ;;
+            11) tui_goster "Cron" islem_calistir cron-kaldir ;;
+            0) break ;;
+        esac
+    done
+}
+
+#----------------------------------------------
+#GUI (Zenity)
+#----------------------------------------------
+
+#Verilen fonksiyonun çıktısını pencerede gösterir.
+gui_goster() {
+    local baslik="$1"
+    local gecici
+    shift
+    gecici=$(mktemp)
+    "$@" > "$gecici" 2>&1
+    zenity --text-info --title="$baslik" --filename="$gecici" --width=760 --height=520
+    rm -f "$gecici"
+}
+
+#Kullanıcıdan metin girişi alır. Parametreler: başlık, soru, varsayılan
+gui_sor() {
+    zenity --entry --title="$1" --text="$2" --entry-text="$3"
+}
+
+gui_menu() {
+    local secim hedef port
+
+    if [[ -z "${DISPLAY}${WAYLAND_DISPLAY}" ]]; then
+        hata_yaz "Grafik ortam bulunamadı. Masaüstü oturumundaki terminalden çalıştırın."
+        return 1
+    fi
+
+    while true; do
+        secim=$(zenity --list --title="Ağ Tanılama Aracı" \
+            --text="Bir işlem seçin" --column="İşlem" \
+            "Ağ bilgisi" "Ping testleri" "DNS testleri" "Port testleri" \
+            "Dinlenen portlar" "Tek hedefe ping" "Tek alan adı DNS testi" \
+            "Tek hedef port testi" "Rapor oluştur" "Cron görevi ekle" \
+            "Cron görevi kaldır" "Çıkış" \
+            --width=420 --height=480) || break
+
+        case "$secim" in
+            "Ağ bilgisi") gui_goster "Ağ Bilgisi" islem_calistir bilgi ;;
+            "Ping testleri") gui_goster "Ping Testleri" islem_calistir ping-liste ;;
+            "DNS testleri") gui_goster "DNS Testleri" islem_calistir dns-liste ;;
+            "Port testleri") gui_goster "Port Testleri" islem_calistir port-liste ;;
+            "Dinlenen portlar") gui_goster "Dinlenen Portlar" islem_calistir dinlenen ;;
+            "Tek hedefe ping")
+                hedef=$(gui_sor "Ping" "Hedef (IP veya alan adı):" "8.8.8.8") || continue
+                gui_goster "Ping" ping_sonucu_yaz "$hedef"
+                ;;
+            "Tek alan adı DNS testi")
+                hedef=$(gui_sor "DNS" "Alan adı:" "github.com") || continue
+                gui_goster "DNS" dns_sonucu_yaz "$hedef"
+                ;;
+            "Tek hedef port testi")
+                hedef=$(gui_sor "Port" "Hedef (IP veya alan adı):" "github.com") || continue
+                port=$(gui_sor "Port" "Port numarası:" "443") || continue
+                gui_goster "Port" port_sonucu_yaz "$hedef" "$port"
+                ;;
+            "Rapor oluştur") gui_goster "Rapor" islem_calistir rapor ;;
+            "Cron görevi ekle") gui_goster "Cron" islem_calistir cron-ekle ;;
+            "Cron görevi kaldır") gui_goster "Cron" islem_calistir cron-kaldir ;;
+            "Çıkış") break ;;
+        esac
+    done
+}
+
+#----------------------------------------------
+#Ayarlar, yardım ve ana akış
+#----------------------------------------------
+
+ayarlari_goster() {
+    local hedef
+
+    echo "Ayar dosyası : $AYAR_DOSYASI"
+    echo "Log dosyası  : $LOG_DOSYASI"
+    echo "Hata logu    : $HATA_DOSYASI"
+    echo "Rapor dizini : $RAPOR_DIZINI"
+    echo "Ping sayısı  : $PING_SAYISI"
+    echo "Zaman aşımı  : $ZAMAN_ASIMI sn"
+    echo "Cron aralığı : $CRON_ARALIK dk"
+    echo
+    echo "Ping hedefleri:"
+    for hedef in "${PING_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    echo "DNS hedefleri:"
+    for hedef in "${DNS_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    echo "Port hedefleri:"
+    for hedef in "${PORT_HEDEFLERI[@]}"; do
+        echo " - $hedef"
+    done
+    log_yaz "BILGI" "Ayarlar görüntülendi."
+}
+
+#Seçilen arayüz programı kurulu mu?
+ekran_araci_kontrol() {
+    if ! command -v "$1" >/dev/null 2>> "$HATA_DOSYASI"; then
+        hata_yaz "$1 kurulu değil. Kurmak için: sudo apt install $1"
+        return 1
+    fi
+}
+
+yardim_goster() {
+    cat << YARDIM
+Linux Ağ Tanılama Aracı $SURUM
+
+Kullanım: ./AgTanilama.sh PARAMETRE
+
+Arayüzler:
+  --gui                  Grafik arayüzü (Zenity) açar
+  --tui                  Terminal menüsünü (whiptail) açar
+
+Testler (arayüzsüz, CLI):
+  --bilgi                IP, ağ geçidi ve DNS bilgilerini gösterir
+  --ping HEDEF           Verilen hedefe ping atar
+  --ping-liste           Ayar dosyasındaki tüm hedeflere ping atar
+  --dns ALANADI          Alan adının IP adresine çözülüp çözülmediğini denetler
+  --dns-liste            Ayar dosyasındaki tüm alan adlarını çözer
+  --port HEDEF PORT      Hedefin portuna bağlanmayı dener
+  --port-liste           Ayar dosyasındaki tüm hedef:port kayıtlarını test eder
+  --portlar              Dinlenen portları ve programları listeler
+  --tam                  Tüm testleri çalıştırır (ekrana yazar)
+  --rapor                Tüm testleri çalıştırıp rapor ve CSV kaydı üretir
+
+Zamanlama:
+  --cron-ekle            Raporu crontab'a ekler
+  --cron-kaldir          Rapor görevini crontab'dan siler
+  --cron-goster          Mevcut cron görevini gösterir
+
+Diğer:
+  --kontrol              Gerekli programların kurulu olup olmadığını denetler
+  --dogrula HEDEF PORT   Hedef ve port değerinin geçerli olup olmadığını denetler
+  --ayarlar              Okunan ayarları gösterir
+  --surum                Sürüm bilgisini gösterir
+  --yardim               Bu yardım metnini gösterir
+YARDIM
+}
+
+ana() {
+    #Yardım, sürüm ve ayar dışındaki işlemlerden önce bağımlılıklar denetlenir.
+    case "$1" in
+        --yardim|-h|""|--surum|--kontrol|--ayarlar) ;;
+        *) bagimlilik_kontrol || return 1 ;;
+    esac
+
+    case "$1" in
+        --gui)
+            ekran_araci_kontrol zenity && gui_menu
+            ;;
+        --tui)
+            ekran_araci_kontrol whiptail && tui_menu
+            ;;
+        --bilgi)       islem_calistir bilgi ;;
+        --ping-liste)  islem_calistir ping-liste ;;
+        --dns-liste)   islem_calistir dns-liste ;;
+        --port-liste)  islem_calistir port-liste ;;
+        --portlar)     islem_calistir dinlenen ;;
+        --tam)         islem_calistir tam ;;
+        --rapor)       islem_calistir rapor ;;
+        --cron-ekle)   islem_calistir cron-ekle ;;
+        --cron-kaldir) islem_calistir cron-kaldir ;;
+        --cron-goster) islem_calistir cron-goster ;;
+        --ping)
+            if [[ -z "$2" ]]; then
+                hata_yaz "--ping için bir hedef verilmeli. Örnek: --ping 8.8.8.8"
+                return 1
+            fi
+            ping_sonucu_yaz "$2"
+            ;;
+        --dns)
+            if [[ -z "$2" ]]; then
+                hata_yaz "--dns için alan adı verilmeli. Örnek: --dns pardus.org.tr"
+                return 1
+            fi
+            dns_sonucu_yaz "$2"
+            ;;
+        --port)
+            if [[ -z "$2" || -z "$3" ]]; then
+                hata_yaz "--port için hedef ve port verilmeli. Örnek: --port github.com 443"
+                return 1
+            fi
+            port_sonucu_yaz "$2" "$3"
+            ;;
+        --kontrol)
+            bagimlilik_kontrol && echo "Tüm gerekli programlar kurulu."
+            ;;
+        --dogrula)
+            if ! host_gecerli_mi "$2"; then
+                hata_yaz "Geçersiz hedef: '$2'"
+                return 1
+            fi
+            if ! port_gecerli_mi "$3"; then
+                hata_yaz "Geçersiz port: '$3'"
+                return 1
+            fi
+            echo "Hedef ($2) ve port ($3) geçerli."
+            ;;
+        --ayarlar)
+            ayarlari_goster
+            ;;
+        --surum)
+            echo "Ağ Tanılama Aracı $SURUM"
+            ;;
+        --yardim|-h|"")
+            yardim_goster
+            ;;
+        *)
+            hata_yaz "Bilinmeyen parametre: $1"
+            yardim_goster
+            return 1
+            ;;
+    esac
+}
+
+#Betik doğrudan çalıştırılınca ana akış başlar; source ile yüklenince başlamaz.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    ana "$@"
+    exit $?
+fi
