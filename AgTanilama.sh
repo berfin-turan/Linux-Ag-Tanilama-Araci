@@ -921,7 +921,7 @@ YARDIM
 gui_menu() {
     local secim hedef port
     local baslik
-    baslik="<span foreground='#ffd54f' size='x-large' weight='bold'>Ağ Tanılama Aracı</span>"$'\n'"<span foreground='#81c784'>Bir işlem seçin</span>"
+    baslik="<span foreground='#81c784' size='large'>Bir işlem seçin</span>"
 
     if [[ -z "${DISPLAY}${WAYLAND_DISPLAY}" ]]; then
         hata_yaz "Grafik ortam bulunamadı. Masaüstü oturumundaki terminalden çalıştırın."
