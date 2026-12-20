@@ -6,7 +6,7 @@ Bash ile yazılmış, Pardus üzerinde çalışan bir ağ tanılama aracıdır. 
 
 ## Video
 
-YouTube tanıtım videosu: VIDEO_LINKI_BURAYA
+YouTube tanıtım videosu: https://youtu.be/oz2FJMFx4Kw
 
 ## Özellikler
 
