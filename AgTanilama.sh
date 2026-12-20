@@ -1,6 +1,6 @@
 #!/bin/bash
 #----------------------------------------------
-#Linux Ağ Tanılama Aracı (NetGuard)
+#Linux Ağ Tanılama Aracı 
 #GUI (Zenity), TUI (whiptail) ve CLI kipleri aynı fonksiyonları kullanır.
 #----------------------------------------------
 
@@ -542,6 +542,7 @@ islem_calistir() {
         port-liste)  echo "=== Port Testleri ==="; port_listesi_calistir ;;
         dinlenen)    echo "=== Dinlenen Portlar ==="; dinlenen_portlari_goster ;;
         tam)         tum_testleri_calistir ;;
+        analiz)      analiz_yap ;;
         rapor)       rapor_olustur ;;
         cron-ekle)   cron_ekle ;;
         cron-kaldir) cron_kaldir ;;
@@ -573,9 +574,10 @@ tui_sor() {
 tui_menu() {
     local secim hedef port
 
+
     while true; do
         secim=$(whiptail --title "Ağ Tanılama Aracı" \
-            --menu "Bir işlem seçin" 22 70 12 \
+            --menu "Bir işlem seçin" 23 70 13 \
             1 "Ağ bilgisi (IP, ağ geçidi, DNS)" \
             2 "Ping testleri (liste)" \
             3 "DNS testleri (liste)" \
@@ -587,6 +589,7 @@ tui_menu() {
             9 "Rapor oluştur" \
             10 "Cron görevi ekle" \
             11 "Cron görevi kaldır" \
+            12 "Sağlık puanı ve güvenlik analizi" \
             0 "Çıkış" 3>&1 1>&2 2>&3) || break
 
         case "$secim" in
@@ -611,6 +614,7 @@ tui_menu() {
             9) tui_goster "Rapor" islem_calistir rapor ;;
             10) tui_goster "Cron" islem_calistir cron-ekle ;;
             11) tui_goster "Cron" islem_calistir cron-kaldir ;;
+            12) tui_goster "Sağlık ve Güvenlik Analizi" islem_calistir analiz ;;
             0) break ;;
         esac
     done
@@ -621,68 +625,227 @@ tui_menu() {
 #----------------------------------------------
 
 #Verilen fonksiyonun çıktısını pencerede gösterir.
+
+#Kullanıcıdan metin girişi alır. Parametreler: başlık, soru, varsayılan
+#Verilen zenity penceresini acar, ekranin ortasina tasir ve kapanmasini bekler.
+gui_pencere() {
+    local pid id sw sh pw ph
+
+    zenity "$@" &
+    pid=$!
+
+    if command -v xdotool >/dev/null 2>&1 && [[ -n "$DISPLAY" ]]; then
+        for _ in 1 2 3 4 5 6 7 8; do
+            sleep 0.15
+            id=$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -n 1)
+            [[ -n "$id" ]] && break
+        done
+        if [[ -n "$id" ]]; then
+            read -r sw sh < <(xdotool getdisplaygeometry)
+            pw=$(xdotool getwindowgeometry "$id" | awk -F'[ x]' '/Geometry/ {print $4}')
+            ph=$(xdotool getwindowgeometry "$id" | awk -F'[ x]' '/Geometry/ {print $5}')
+            xdotool windowmove "$id" $(( (sw - pw) / 2 )) $(( (sh - ph) / 2 ))
+        fi
+    fi
+    wait "$pid"
+}
+
+#Metni zenity icin guvenli hale getirip sonuclari renklendirir (sed ile).
+gui_renklendir() {
+    sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' \
+        -e 's#\[\(BASARILI\|ACIK\)\]#<span foreground="\#1b7f2a" font_weight="bold">[\1]</span>#' \
+        -e 's#\[\(BASARISIZ\|KAPALI\|GECERSIZ\)\]#<span foreground="\#c62828" font_weight="bold">[\1]</span>#'
+}
+
+#Verilen fonksiyonun ciktisini gosterir. Kisa cikti kucuk renkli kutuda, uzun cikti
+#satir sayisina gore boyutlanan pencerede acilir.
 gui_goster() {
     local baslik="$1"
-    local gecici
+    local gecici satir_sayisi yukseklik
     shift
     gecici=$(mktemp)
     "$@" > "$gecici" 2>&1
-    zenity --text-info --title="$baslik" --filename="$gecici" --width=760 --height=520
+    satir_sayisi=$(wc -l < "$gecici")
+
+    if (( satir_sayisi <= 4 )); then
+        gui_pencere --info --title="$baslik" --no-wrap --width=340 \
+            --text="$(gui_renklendir < "$gecici")"
+    else
+        yukseklik=$(( satir_sayisi * 22 + 140 ))
+        (( yukseklik > 560 )) && yukseklik=560
+        gui_pencere --text-info --title="$baslik" --filename="$gecici" \
+            --width=720 --height="$yukseklik"
+    fi
     rm -f "$gecici"
 }
 
-#Kullanıcıdan metin girişi alır. Parametreler: başlık, soru, varsayılan
 gui_sor() {
-    zenity --entry --title="$1" --text="$2" --entry-text="$3"
+    zenity --entry --title="$1" --text="$2" --entry-text="$3" --width=340
 }
 
-gui_menu() {
-    local secim hedef port
-
-    if [[ -z "${DISPLAY}${WAYLAND_DISPLAY}" ]]; then
-        hata_yaz "Grafik ortam bulunamadı. Masaüstü oturumundaki terminalden çalıştırın."
-        return 1
-    fi
-
-    while true; do
-        secim=$(zenity --list --title="Ağ Tanılama Aracı" \
-            --text="Bir işlem seçin" --column="İşlem" \
-            "Ağ bilgisi" "Ping testleri" "DNS testleri" "Port testleri" \
-            "Dinlenen portlar" "Tek hedefe ping" "Tek alan adı DNS testi" \
-            "Tek hedef port testi" "Rapor oluştur" "Cron görevi ekle" \
-            "Cron görevi kaldır" "Çıkış" \
-            --width=420 --height=480) || break
-
-        case "$secim" in
-            "Ağ bilgisi") gui_goster "Ağ Bilgisi" islem_calistir bilgi ;;
-            "Ping testleri") gui_goster "Ping Testleri" islem_calistir ping-liste ;;
-            "DNS testleri") gui_goster "DNS Testleri" islem_calistir dns-liste ;;
-            "Port testleri") gui_goster "Port Testleri" islem_calistir port-liste ;;
-            "Dinlenen portlar") gui_goster "Dinlenen Portlar" islem_calistir dinlenen ;;
-            "Tek hedefe ping")
-                hedef=$(gui_sor "Ping" "Hedef (IP veya alan adı):" "8.8.8.8") || continue
-                gui_goster "Ping" ping_sonucu_yaz "$hedef"
-                ;;
-            "Tek alan adı DNS testi")
-                hedef=$(gui_sor "DNS" "Alan adı:" "github.com") || continue
-                gui_goster "DNS" dns_sonucu_yaz "$hedef"
-                ;;
-            "Tek hedef port testi")
-                hedef=$(gui_sor "Port" "Hedef (IP veya alan adı):" "github.com") || continue
-                port=$(gui_sor "Port" "Port numarası:" "443") || continue
-                gui_goster "Port" port_sonucu_yaz "$hedef" "$port"
-                ;;
-            "Rapor oluştur") gui_goster "Rapor" islem_calistir rapor ;;
-            "Cron görevi ekle") gui_goster "Cron" islem_calistir cron-ekle ;;
-            "Cron görevi kaldır") gui_goster "Cron" islem_calistir cron-kaldir ;;
-            "Çıkış") break ;;
-        esac
-    done
-}
 
 #----------------------------------------------
 #Ayarlar, yardım ve ana akış
 #----------------------------------------------
+
+#----------------------------------------------
+#Ağ sağlık puanı ve güvenlik analizi (projeye özgü ek özellik)
+#----------------------------------------------
+
+PUAN_DOSYASI="$RAPOR_DIZINI/puan_gecmisi.csv"
+PUAN=0
+GW_VAR=0
+
+#Dışarıya açık olması tehlikeli sayılan portlar
+declare -A RISKLI_PORTLAR=(
+    [21]="FTP (şifresiz dosya aktarımı)"
+    [23]="Telnet (şifresiz uzak erişim)"
+    [25]="SMTP (açık posta sunucusu)"
+    [110]="POP3 (şifresiz posta)"
+    [139]="NetBIOS (Windows paylaşımı)"
+    [445]="SMB (Windows paylaşımı)"
+    [3306]="MySQL (veritabanı)"
+    [3389]="RDP (uzak masaüstü)"
+    [5900]="VNC (uzak masaüstü)"
+)
+
+#Başarılı ve başarısız sayısından yüzde hesaplar.
+yuzde_hesapla() {
+    local toplam=$(( $1 + $2 ))
+    if (( toplam == 0 )); then
+        echo 0
+    else
+        echo $(( $1 * 100 / toplam ))
+    fi
+}
+
+#Tüm testleri sessizce çalıştırıp 100 üzerinden puan üretir.
+saglik_puani_hesapla() {
+    local gw_puan=0 ping_oran dns_oran port_oran
+
+    ping_listesi_calistir >/dev/null 2>&1
+    dns_listesi_calistir >/dev/null 2>&1
+    port_listesi_calistir >/dev/null 2>&1
+    if gateway_bilgisi >/dev/null 2>&1; then
+        GW_VAR=1
+        gw_puan=20
+    else
+        GW_VAR=0
+    fi
+
+    ping_oran=$(yuzde_hesapla "$PING_BASARILI" "$PING_BASARISIZ")
+    dns_oran=$(yuzde_hesapla "$DNS_BASARILI" "$DNS_BASARISIZ")
+    port_oran=$(yuzde_hesapla "$PORT_ACIK" "$PORT_KAPALI")
+
+    PUAN=$(( ping_oran * 30 / 100 + dns_oran * 30 / 100 + port_oran * 20 / 100 + gw_puan ))
+}
+
+#Puanı kaydeder ve bir önceki ölçümle karşılaştırır.
+puan_gecmisi_yaz() {
+    local onceki="" fark
+
+    if [[ -f "$PUAN_DOSYASI" ]]; then
+        onceki=$(tail -n 1 "$PUAN_DOSYASI" | cut -d, -f2)
+    fi
+    echo "$(date '+%Y-%m-%d %H:%M:%S'),$PUAN" >> "$PUAN_DOSYASI"
+
+    if [[ "$onceki" =~ ^[0-9]+$ ]]; then
+        fark=$(( PUAN - onceki ))
+        if (( fark > 0 )); then
+            echo " Önceki ölçüme göre: +$fark puan (iyileşme)"
+        elif (( fark < 0 )); then
+            echo " Önceki ölçüme göre: $fark puan (kötüleşme)"
+        else
+            echo " Önceki ölçümle aynı."
+        fi
+    else
+        echo " İlk ölçüm kaydedildi."
+    fi
+}
+
+#Başarısız testlere göre öneri yazar.
+onerileri_yaz() {
+    local sayac=0
+
+    if (( GW_VAR == 0 )); then
+        echo " - Ağ geçidi yok: kablo/Wi-Fi bağlantısını ve sanal makine ağ ayarını (NAT) kontrol edin."
+        ((sayac++))
+    fi
+    if (( DNS_BASARISIZ > 0 )); then
+        echo " - DNS sorunu: /etc/resolv.conf içindeki DNS sunucularını kontrol edin."
+        ((sayac++))
+    fi
+    if (( PING_BASARISIZ > 0 )); then
+        echo " - Bazı hedefler ping'e yanıt vermedi: internet bağlantısını veya hedefin ICMP engelini kontrol edin."
+        ((sayac++))
+    fi
+    if (( PORT_KAPALI > 0 )); then
+        echo " - Bazı portlara bağlanılamadı: güvenlik duvarını veya hedef servisi kontrol edin."
+        ((sayac++))
+    fi
+    if (( sayac == 0 )); then
+        echo " - Sorun bulunmadı, öneri yok."
+    fi
+}
+
+#Dışarıya açık dinlenen portları tarar, riskli olanları uyarır.
+riskli_port_analizi() {
+    local tur adres port adres_host
+    local disa_acik=0 riskli=0
+    local -A gorulen=()
+
+    while read -r tur adres; do
+        port="${adres##*:}"
+        adres_host="${adres%:*}"
+        [[ "$port" =~ ^[0-9]+$ ]] || continue
+        #Sadece bu bilgisayardan erişilebilen (loopback) portlar güvenli sayılır.
+        [[ "$adres_host" == 127.* || "$adres_host" == "[::1]" ]] && continue
+        [[ -n "${gorulen[$tur:$port]}" ]] && continue
+        gorulen[$tur:$port]=1
+        ((disa_acik++))
+        if [[ -n "${RISKLI_PORTLAR[$port]}" ]]; then
+            echo " [UYARI] $port/$tur dışarıya açık: ${RISKLI_PORTLAR[$port]}"
+            ((riskli++))
+        fi
+    done < <(ss -H -lntu 2>> "$HATA_DOSYASI" | awk '{print $1, $5}')
+
+    echo " Dışarıya açık dinlenen port sayısı: $disa_acik"
+    if (( riskli == 0 )); then
+        echo " [TEMIZ] Bilinen riskli bir port dışarıya açık değil."
+    fi
+    log_yaz "BILGI" "Riskli port analizi yapıldı. Dışa açık=$disa_acik Riskli=$riskli"
+}
+
+#Puan, öneri ve güvenlik analizini birlikte gösterir.
+analiz_yap() {
+    local durum
+
+    echo "=== AĞ SAĞLIK PUANI VE GÜVENLİK ANALİZİ ==="
+    echo " (Testler çalışıyor, birkaç saniye sürebilir)"
+    saglik_puani_hesapla
+
+    if (( PUAN >= 85 )); then
+        durum="ÇOK İYİ"
+    elif (( PUAN >= 60 )); then
+        durum="ORTA"
+    else
+        durum="SORUNLU"
+    fi
+
+    echo " Puan: $PUAN / 100  ->  $durum"
+    puan_gecmisi_yaz
+    echo
+    echo "=== ÖNERİLER ==="
+    onerileri_yaz
+    echo
+    echo "=== DIŞARIYA AÇIK PORTLAR ==="
+    riskli_port_analizi
+
+    log_yaz "BILGI" "Sağlık puanı: $PUAN ($durum)"
+    if (( PUAN < 70 )) && [[ -n "$DISPLAY" ]] && command -v notify-send >/dev/null 2>&1; then
+        notify-send "Ağ Tanılama Aracı" "Ağ sağlık puanı düşük: $PUAN / 100"
+    fi
+}
 
 ayarlari_goster() {
     local hedef
@@ -738,6 +901,7 @@ Testler (arayüzsüz, CLI):
   --port-liste           Ayar dosyasındaki tüm hedef:port kayıtlarını test eder
   --portlar              Dinlenen portları ve programları listeler
   --tam                  Tüm testleri çalıştırır (ekrana yazar)
+  --analiz              Sağlık puanı, öneriler ve riskli port analizi
   --rapor                Tüm testleri çalıştırıp rapor ve CSV kaydı üretir
 
 Zamanlama:
@@ -752,6 +916,56 @@ Diğer:
   --surum                Sürüm bilgisini gösterir
   --yardim               Bu yardım metnini gösterir
 YARDIM
+}
+
+gui_menu() {
+    local secim hedef port
+    local baslik
+    baslik="<span foreground='#ffd54f' size='x-large' weight='bold'>Ağ Tanılama Aracı</span>"$'\n'"<span foreground='#81c784'>Bir işlem seçin</span>"
+
+    if [[ -z "${DISPLAY}${WAYLAND_DISPLAY}" ]]; then
+        hata_yaz "Grafik ortam bulunamadı. Masaüstü oturumundaki terminalden çalıştırın."
+        return 1
+    fi
+
+    #Koyu tema. Beğenmezsen bu satırı sil.
+    export GTK_THEME=Adwaita:dark
+
+    while true; do
+        secim=$(zenity --list --title="Ağ Tanılama Aracı" \
+            --text="$baslik" --column="İşlem" --hide-header \
+            "Ağ bilgisi" "Ping testleri" "DNS testleri" "Port testleri" \
+            "Dinlenen portlar" "Tek hedefe ping" "Tek alan adı DNS testi" \
+            "Tek hedef port testi" "Rapor oluştur" "Cron görevi ekle" \
+            "Cron görevi kaldır" "Sağlık puanı ve güvenlik analizi" "Çıkış" \
+            --width=420 --height=560) || break
+
+        case "$secim" in
+            "Ağ bilgisi") gui_goster "Ağ Bilgisi" islem_calistir bilgi ;;
+            "Ping testleri") gui_goster "Ping Testleri" islem_calistir ping-liste ;;
+            "DNS testleri") gui_goster "DNS Testleri" islem_calistir dns-liste ;;
+            "Port testleri") gui_goster "Port Testleri" islem_calistir port-liste ;;
+            "Dinlenen portlar") gui_goster "Dinlenen Portlar" islem_calistir dinlenen ;;
+            "Tek hedefe ping")
+                hedef=$(gui_sor "Ping" "Hedef (IP veya alan adı):" "8.8.8.8") || continue
+                gui_goster "Ping" ping_sonucu_yaz "$hedef"
+                ;;
+            "Tek alan adı DNS testi")
+                hedef=$(gui_sor "DNS" "Alan adı:" "github.com") || continue
+                gui_goster "DNS" dns_sonucu_yaz "$hedef"
+                ;;
+            "Tek hedef port testi")
+                hedef=$(gui_sor "Port" "Hedef (IP veya alan adı):" "github.com") || continue
+                port=$(gui_sor "Port" "Port numarası:" "443") || continue
+                gui_goster "Port" port_sonucu_yaz "$hedef" "$port"
+                ;;
+            "Rapor oluştur") gui_goster "Rapor" islem_calistir rapor ;;
+            "Cron görevi ekle") gui_goster "Cron" islem_calistir cron-ekle ;;
+            "Cron görevi kaldır") gui_goster "Cron" islem_calistir cron-kaldir ;;
+            "Sağlık puanı ve güvenlik analizi") gui_goster "Sağlık ve Güvenlik Analizi" islem_calistir analiz ;;
+            "Çıkış") break ;;
+        esac
+    done
 }
 
 ana() {
@@ -774,6 +988,7 @@ ana() {
         --port-liste)  islem_calistir port-liste ;;
         --portlar)     islem_calistir dinlenen ;;
         --tam)         islem_calistir tam ;;
+        --analiz)      islem_calistir analiz ;;
         --rapor)       islem_calistir rapor ;;
         --cron-ekle)   islem_calistir cron-ekle ;;
         --cron-kaldir) islem_calistir cron-kaldir ;;
