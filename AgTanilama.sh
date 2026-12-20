@@ -1,15 +1,19 @@
 #!/bin/bash
 #----------------------------------------------
-#Linux Ağ Tanılama Aracı
+#Linux Ağ Tanılama Aracı (NetGuard)
+#GUI (Zenity), TUI (whiptail) ve CLI kipleri aynı fonksiyonları kullanır.
 #----------------------------------------------
 
-SURUM="0.1"
+SURUM="1.0"
 PROJE_DIZINI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+#Cron ortamında PATH kısıtlıdır; ip, ss gibi programlar bulunsun diye eklenir.
+PATH="$PATH:/usr/sbin:/sbin:/usr/local/sbin"
 
 #Dışarıdan AG_TANILAMA_AYAR ortam değişkeni verilmişse o kullanılır. Verilmemişse varsayılan ayarlar.conf seçilir.
 AYAR_DOSYASI="${AG_TANILAMA_AYAR:-$PROJE_DIZINI/ayarlar.conf}"
 
-#Varsayılan değerler
+#Varsayılan değerler (ayar dosyası bulunamazsa bunlar geçerli)
 LOG_DIZINI="$PROJE_DIZINI/logs"
 RAPOR_DIZINI="$PROJE_DIZINI/reports"
 PING_HEDEFLERI=("1.1.1.1")
@@ -17,13 +21,14 @@ DNS_HEDEFLERI=("pardus.org.tr")
 PORT_HEDEFLERI=("pardus.org.tr:443")
 PING_SAYISI=2
 ZAMAN_ASIMI=3
+CRON_ARALIK=30
 
 #-----Ayarlar dosyasını okuma-----
 if [[ -f "$AYAR_DOSYASI" ]]; then
-   #shellcheck source=/dev/null
-   source "$AYAR_DOSYASI"
+    # shellcheck source=/dev/null
+    source "$AYAR_DOSYASI"
 else
-   echo "UYARI: Ayarlar dosyası bulunamadı($AYAR_DOSYASI), varsayılan değerler kullanılıyor." >&2
+    echo "UYARI: Ayarlar dosyası bulunamadı($AYAR_DOSYASI), varsayılan değerler kullanılıyor." >&2
 fi
 
 mkdir -p "$LOG_DIZINI" "$RAPOR_DIZINI"
@@ -41,21 +46,21 @@ log_yaz() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$seviye] $*" >> "$LOG_DOSYASI"
 }
 
-#Hatayı hem ekrana hem log dosyasına yazar
+#Hatayı hem ekrana hem log dosyalarına yazar
 hata_yaz() {
-     echo "HATA: $*" >&2
-     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$HATA_DOSYASI"
-     log_yaz "HATA" "$*"
+    echo "HATA: $*" >&2
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$HATA_DOSYASI"
+    log_yaz "HATA" "$*"
 }
 
-#----------------------------------------
+#----------------------------------------------
 #Kontrol fonksiyonları
-#----------------------------------------
+#----------------------------------------------
 
 #Betiğin ihtiyaç duyduğu programlar
 GEREKLI_ARACLAR=("ip" "ping" "nc" "host" "ss" "awk" "grep" "sed")
 
-#Gerekli programlar kurulu mu?Eksik varsa 1 döndürür.
+#Gerekli programlar kurulu mu? Eksik varsa 1 döndürür.
 bagimlilik_kontrol() {
     local eksikler=()
     local arac
@@ -75,16 +80,16 @@ bagimlilik_kontrol() {
     return 0
 }
 
-#Betik root olarak mı çalışıyor?(EUID 0 ise root)
+#Betik root olarak mı çalışıyor? (EUID 0 ise root)
 root_mu() {
     (( EUID == 0 ))
 }
 
-#Yetki gerektiren işlemlerden önce çağırılır.
+#Yetki gerektiren işlemlerden önce çağrılır.
 yetki_uyarisi() {
     if ! root_mu; then
-        echo "UYARI: Root yetkisi yok, bazı bilgiler (program adları) eksik görünebilir." >&2
-        echo "Tam sonuç için: sudo ./AgTanilama.sh ..." >&2
+        echo "UYARI: Root yetkisi yok, program adları eksik görünebilir." >&2
+        echo "Tam sonuç için: sudo ./AgTanilama.sh --portlar" >&2
         log_yaz "UYARI" "Root yetkisi olmadan çalışıldı."
         return 1
     fi
@@ -99,7 +104,7 @@ port_gecerli_mi() {
     (( 10#$port >= 1 && 10#$port <= 65535 ))
 }
 
-#Dört bölümlü IPv4 adresi mi?Her bölüm 0-255 arasında olmalı.
+#Dört bölümlü IPv4 adresi mi? Her bölüm 0-255 arasında olmalı.
 ip_gecerli_mi() {
     local ip="$1"
     local oktetler=()
@@ -115,6 +120,7 @@ ip_gecerli_mi() {
 }
 
 #Alan adı geçerli mi? (örnek: pardus.org.tr) localhost da kabul edilir.
+#LC_ALL=C: Türkçe dil ayarında harf aralıklarının bozulmasını önler.
 alan_adi_gecerli_mi() {
     local ad="$1"
     local LC_ALL=C
@@ -129,7 +135,11 @@ host_gecerli_mi() {
     ip_gecerli_mi "$1" || alan_adi_gecerli_mi "$1"
 }
 
-#Arayüzleri ve IPv4 adreslerini listeler(loopback hariç)
+#----------------------------------------------
+#Ağ bilgisi (IP, ağ geçidi, DNS)
+#----------------------------------------------
+
+#Arayüzleri ve IPv4 adreslerini listeler (loopback hariç). 4 komutluk pipe zinciri.
 ip_bilgisi() {
     local cikti
 
@@ -160,7 +170,7 @@ gateway_bilgisi() {
     fi
     echo " $gw"
     log_yaz "BILGI" "Ağ geçidi: $gw"
-} 
+}
 
 #Sistemin kullandığı DNS sunucularını listeler
 dns_bilgisi() {
@@ -188,10 +198,14 @@ ag_bilgisi_goster() {
     gateway_bilgisi
     echo
     echo "=== DNS Sunucuları ==="
-   dns_bilgisi
+    dns_bilgisi
 }
 
-#Tek bir hedefe ping atar.Başarılıysa 0, değilse 1, hatalı girdide 2 döndürür.
+#----------------------------------------------
+#Ping
+#----------------------------------------------
+
+#Tek bir hedefe ping atar. Başarılıysa 0, değilse 1, hatalı girdide 2 döndürür.
 ping_dene() {
     local hedef="$1"
 
@@ -221,7 +235,7 @@ ping_sonucu_yaz() {
     return "$kod"
 }
 
-#Ping sonuçlarının sayaçları(özet raporda kullanılacak)
+#Ping sonuçlarının sayaçları (özet raporda kullanılır)
 PING_BASARILI=0
 PING_BASARISIZ=0
 
@@ -243,10 +257,14 @@ ping_listesi_calistir() {
     done
     echo
     echo " Başarılı: $PING_BASARILI  Başarısız: $PING_BASARISIZ"
-    log_yaz "BILGI" "Ping listesi tamamlandı. Başarılı=$PING_BASARILI Başarısız:$PING_BASARISIZ"
+    log_yaz "BILGI" "Ping listesi tamamlandı. Başarılı=$PING_BASARILI Başarısız=$PING_BASARISIZ"
 }
 
-#Alan adını çözer, bulunan IPv4 adreslerini yazdırır.
+#----------------------------------------------
+#DNS
+#----------------------------------------------
+
+#Alan adını çözer, bulunan IPv4 adreslerinden ilkini COZULEN_IP'ye yazar.
 #Başarılıysa 0, çözülemezse 1, hatalı girdide 2 döndürür.
 dns_coz() {
     local ad="$1"
@@ -266,7 +284,7 @@ dns_coz() {
     return 0
 }
 
-#DNS sonucunu ekrana yazdırır,dns_coz'un çıkış kodunu korur.
+#DNS sonucunu ekrana yazdırır, dns_coz'un çıkış kodunu korur.
 dns_sonucu_yaz() {
     local ad="$1"
     local kod
@@ -282,17 +300,16 @@ dns_sonucu_yaz() {
     return "$kod"
 }
 
-# DNS sonuçlarının sayaçları
+#DNS sonuçlarının sayaçları
 DNS_BASARILI=0
 DNS_BASARISIZ=0
 
-# Ayar dosyasındaki tüm alan adlarını sırayla çözer.
+#Ayar dosyasındaki tüm alan adlarını sırayla çözer.
 dns_listesi_calistir() {
     local ad
     DNS_BASARILI=0
     DNS_BASARISIZ=0
-
-    if (( ${#DNS_HEDEFLERI[@]} == 0 )); then 
+    if (( ${#DNS_HEDEFLERI[@]} == 0 )); then
         hata_yaz "Ayar dosyasında DNS hedefi tanımlı değil."
         return 1
     fi
@@ -304,30 +321,32 @@ dns_listesi_calistir() {
         fi
     done
     echo
-    echo " Başarılı: $DNS_BASARILI Başarısız: $DNS_BASARISIZ"
+    echo " Başarılı: $DNS_BASARILI  Başarısız: $DNS_BASARISIZ"
     log_yaz "BILGI" "DNS listesi tamamlandı. Başarılı=$DNS_BASARILI Başarısız=$DNS_BASARISIZ"
 }
 
+#----------------------------------------------
+#Port kontrolü
+#----------------------------------------------
+
 #Hedefin portuna TCP bağlantısı dener.
-#Açıksa0, kapalı/erişilemezse 1, hatalı girdide 2 döndürür.
+#Açıksa 0, kapalı/erişilemezse 1, hatalı girdide 2 döndürür.
 port_dene() {
     local hedef="$1"
     local port="$2"
+
     if ! host_gecerli_mi "$hedef"; then
-        hata_yaz "Port test için geçersiz hedef: '$hedef'"
+        hata_yaz "Port testi için geçersiz hedef: '$hedef'"
         return 2
     fi
-
     if ! port_gecerli_mi "$port"; then
         hata_yaz "Port testi için geçersiz port: '$port'"
         return 2
     fi
-
     if nc -z -w "$ZAMAN_ASIMI" "$hedef" "$port" >/dev/null 2>> "$HATA_DOSYASI"; then
         log_yaz "BILGI" "Port açık: $hedef:$port"
         return 0
     fi
-
     log_yaz "UYARI" "Port kapalı veya erişilemiyor: $hedef:$port"
     return 1
 }
@@ -339,15 +358,13 @@ port_sonucu_yaz() {
     local kod
     port_dene "$hedef" "$port"
     kod=$?
-
     case "$kod" in
-        0) echo " [ACIK]     $hedef:$port" ;;
-        1) echo " [KAPALI]   $hedef:$port" ;;
+        0) echo " [ACIK] $hedef:$port" ;;
+        1) echo " [KAPALI] $hedef:$port" ;;
         *) echo " [GECERSIZ] $hedef:$port" ;;
     esac
     return "$kod"
 }
-
 
 #Port sonuçlarının sayaçları
 PORT_ACIK=0
@@ -356,7 +373,6 @@ PORT_KAPALI=0
 #Ayar dosyasındaki "hedef:port" kayıtlarını sırayla test eder.
 port_listesi_calistir() {
     local kayit hedef port
-
     PORT_ACIK=0
     PORT_KAPALI=0
     if (( ${#PORT_HEDEFLERI[@]} == 0 )); then
@@ -372,41 +388,13 @@ port_listesi_calistir() {
             ((PORT_KAPALI++))
         fi
     done
-
     echo
-    echo " Açık: $PORT_ACIK Kapalı/Erişilemeyen: $PORT_KAPALI"
-    log_yaz "BILGI" "Port listesi tamamlandı. Acık=$PORT_ACIK Kapali=$PORT_KAPALI"
+    echo " Açık: $PORT_ACIK  Kapalı/Erişilemeyen: $PORT_KAPALI"
+    log_yaz "BILGI" "Port listesi tamamlandı. Açık=$PORT_ACIK Kapalı=$PORT_KAPALI"
 }
 
-#---------------------------------------
-#Bilgi fonksiyonları
-#---------------------------------------
-
-ayarlari_goster() {
-    local hedef
-
-    echo "Ayar dosyası : $AYAR_DOSYASI"
-    echo "Log dosyası  : $LOG_DOSYASI"
-    echo "Rapor dizini : $RAPOR_DIZINI"
-    echo "Ping sayısı  : $PING_SAYISI"
-    echo "Zaman aşımı  : $ZAMAN_ASIMI sn"
-    echo
-    echo "Ping hedefleri:"
-    for hedef in "${PING_HEDEFLERI[@]}"; do
-        echo " - $hedef"
-    done
-    echo "DNS hedefleri:"
-    for hedef in "${DNS_HEDEFLERI[@]}"; do
-        echo " - $hedef"
-    done
-    echo "Port hedefleri:"
-    for hedef in "${PORT_HEDEFLERI[@]}"; do
-        echo " - $hedef"
-    done
-    log_yaz "BILGI" "Ayarlar görüntülendi."
-}
-
-# Bilgisayarda dinlenen TCP/UDP portlarını ve kullanan programı listeler.
+#Bilgisayarda dinlenen TCP/UDP portlarını ve kullanan programı listeler.
+#ss çıktısı awk, sed ve sort ile işlenir (4 komutluk pipe zinciri).
 dinlenen_portlari_goster() {
     local cikti
 

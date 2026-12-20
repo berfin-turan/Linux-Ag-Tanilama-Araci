@@ -3,3 +3,7 @@ logs/*.log
 reports/*.txt
 report/*.csv
 report/*.html
+logs/*.log
+*.yedek
+gecici.tmp
+HATA_DOSYASI
